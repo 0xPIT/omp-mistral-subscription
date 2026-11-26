@@ -10,7 +10,7 @@ pay-as-you-go API credits.
 
 [![OMP extension](https://img.shields.io/badge/OMP-extension-8A2BE2)](https://github.com/can1357/oh-my-pi)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-[![Models: 8](https://img.shields.io/badge/models-8-blue)](#models)
+[![Models: dynamic](https://img.shields.io/badge/models-dynamic-blue)](#models)
 
 </div>
 
@@ -77,30 +77,25 @@ session plus a key revocation on the Mistral console.
 
 ## Models
 
+Models are **discovered dynamically** from your account's `GET https://api.mistral.ai/v1/models` response after login. The extension serves every chat model your Mistral plan exposes, with live pricing from Mistral's documentation.
+
+A small static fallback roster is included for before the first login:
+
 | Model id | Name | Context | Reasoning | Images | $/M in, out |
 | --- | --- | --- | --- | --- | --- |
-| `mistral-medium-2604` | Mistral Medium 3.5 | 262k | yes | yes | 1.50, 7.50 |
-| `mistral-small-latest` | Mistral Small 4 | 256k | yes | yes | 0.15, 0.60 |
-| `mistral-large-latest` | Mistral Large 3 | 262k | no | yes | 0.50, 1.50 |
-| `devstral-medium-latest` | Devstral 2 | 262k | no | no | 0.40, 2.00 |
-| `ministral-14b-2512` | Ministral 3 14B | 262k | no | yes | 0.20, 0.20 |
-| `ministral-8b-2512` | Ministral 3 8B | 131k | no | yes | 0.15, 0.15 |
-| `ministral-3b-2512` | Ministral 3 3B | 131k | no | yes | 0.10, 0.10 |
-| `zai-glm-5-3` | Z.ai GLM 5.3 (hosted by Mistral) | 1M | yes | no | 1.40, 4.40 |
-
-Model ids and limits were read from the account's own
-`GET https://api.mistral.ai/v1/models` response and cross-checked against
-Mistral's models overview and pricing pages.
+| `mistral-vibe-cli-latest` | Mistral Vibe CLI (subscription) | 262k | yes | yes | 1.50, 7.50 |
+| `mistral-vibe-cli-with-tools` | Mistral Vibe CLI with tools (subscription) | 262k | yes | yes | 1.50, 7.50 |
+| `mistral-vibe-cli-fast` | Mistral Vibe CLI Fast (subscription) | 262k | yes | yes | 0.15, 0.60 |
+| `mistral-medium-3.5` | Mistral Medium 3.5 (subscription) | 262k | yes | yes | 1.50, 7.50 |
+| `mistral-large-4` | Mistral Large 4 (subscription) | 1M | yes | yes | 0.70, 2.10 |
+| `mistral-small-latest` | Mistral Small (subscription) | 262k | yes | yes | 0.15, 0.60 |
+| `codestral-latest` | Codestral (subscription) | 256k | no | no | 0.30, 0.90 |
 
 Notes:
 
 - Costs are Mistral's public list prices, reported as a **notional** spend.
   The subscription plan covers these calls, so no invoice matches the figure.
-- `zai-glm-5-2` is intentionally absent: Mistral deprecated it on 2026-09-29
-  and removes it on 2026-10-31, replaced by GLM 5.3.
-- No thinking surface is declared for `zai-glm-5-3`: Mistral documents no
-  `reasoning_effort` control for it. The parameter is accepted by the API
-  but its effect is unverified.
+- New models appear automatically after login as they are added to your plan.
 
 ## Billing
 
@@ -121,6 +116,34 @@ If your plan was purchased through a partner (Orange, Free Mobile, Google,
 Apple), pay-as-you-go cannot be enabled, so usage stops at quota exhaustion.
 Check your plan in the Mistral admin panel before relying on this for heavy
 workloads.
+
+### Billing buckets (vibe vs api) and `/mistral budget`
+
+Mistral serves Vibe and API traffic on the same endpoint and routes billing by
+`metadata.call_source` in the request body: present bills the **Vibe Code**
+quota, absent bills the plan's **Included API** budget (controlled experiment:
+yetone/magpie#7216; mistralai/mistral-vibe#1589). The official `vibe` CLI
+always sends `call_source: "vibe_code"`.
+
+This extension exposes the switch:
+
+```
+/mistral budget vibe   # inject metadata.call_source=vibe_code -> Vibe Code quota (default)
+/mistral budget api    # omit it -> Included API budget
+/mistral budget        # show current bucket
+/mistral status        # show bucket + console-cookie state
+```
+
+The choice persists in `~/.omp/agent/mistral-subscription-budget.txt`
+(env override: `MISTRAL_BUDGET_MODE=vibe|api`). At 100% of a bucket with
+pay-as-you-go off, calls fail with HTTP 402 `billing_*_budget_exhausted`
+(code 2303) until the monthly reset.
+
+`/usage` shows both monthly meters (Vibe Code usage, Included API usage) when
+a console cookie is stored: `/mistral set-cookie` and paste the `Cookie` header
+from `console.mistral.ai` (needs `csrftoken` and an `ory_session_*`), or set
+`MISTRAL_COOKIE`.
+
 
 ## How it works
 
